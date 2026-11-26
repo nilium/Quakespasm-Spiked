@@ -6,7 +6,9 @@ mad = subproject('mad')
 
 sdl = subproject(
   'sdl2',
+
   default_options : {
+    'test':                       false,
     'use_atomic':                 'enabled',
     'use_audio':                  'enabled',
     'use_cpuinfo':                'disabled',
@@ -27,11 +29,12 @@ sdl = subproject(
     'use_video':                  'enabled',
 
     'use_video_x11':              is_unix ? 'enabled' :  'disabled',
+    # 'use_video_wayland':          'disabled',
     'use_video_wayland':          is_linux ? 'enabled' : 'disabled',
-    'use_video_wayland_libdecor': is_linux ? 'enabled' : 'disabled',
+    'use_video_wayland_libdecor': use_libdecor ? 'enabled' : 'disabled',
     'use_video_opengl':           'enabled',
     'use_video_openglesv2':       'disabled',
-    'use_video_vulkan':           (is_linux or is_windows) ? 'enabled' : 'disabled',
+    'use_video_vulkan':           'disabled',
     'use_video_offscreen':        'disabled',
   },
 )
@@ -46,20 +49,25 @@ luau_options.add_cmake_defines({
 luau = cmake.subproject('luau', options : luau_options)
 
 dependencies += [
-  dependency('ogg'),
-  dependency('vorbis'),
-  dependency('vorbisfile'),
-  dependency('flac'),
-  dependency('sdl2'),
-  dependency('xmp', fallback : ['xmp', 'libxmp_dep']),
-  dependency('mad'),
-  dependency('zlib', fallback : 'zlib-ng', default_options: { 'zlib-compat': true }),
+  dependency('ogg', required : true),
+  dependency('vorbis', required : true),
+  dependency('vorbisfile', required : true),
+  dependency('flac', required : true),
+  dependency('sdl2', required : true),
+  dependency('xmp', fallback : ['xmp', 'libxmp_dep'], required : true),
+  dependency('mad', required : true),
   luau.dependency('Luau.VM'),
   luau.dependency('Luau.Compiler'),
 ]
 
+zlib_dep = dependency('zlib', fallback : 'zlib-ng', default_options: { 'zlib-compat': true })
+if zlib_dep.found()
+  dependencies += zlib_dep
+  c_args += '-DUSE_ZLIB=1'
+endif
+
 if is_unix
-  dependencies += dependency('m')
+  dependencies += compiler.find_library('m', required : true)
 endif
 
 sources += files(
@@ -161,9 +169,16 @@ if is_darwin
     'pl_osx.m',
     'sys_sdl_unix.c',
   )
+elif is_linux
+  sources += files(
+    'pl_linux.c',
+    'sys_sdl_unix.c',
+  )
 endif
 
 c_args += [
+  '-Wno-pedantic',
+  '-Wno-unused-parameter',
   '-DDO_USERDIRS=1',
   '-D_FILE_OFFSET_BITS=64',
   '-DGL_SILENCE_DEPRECATION=1',
@@ -172,7 +187,6 @@ c_args += [
   '-DUSE_CODEC_VORBIS=1',
   '-DUSE_CODEC_FLAC=1',
   '-DUSE_CODEC_XMP=1',
-  '-DUSE_ZLIB=1',
   '-DNO_SDL_CONFIG=1',
   '-DLUA_API=extern',
   '-DLUACODE_API=extern',
@@ -204,6 +218,8 @@ exe = executable(
   get_option('exe_name'),
   sources,
   dependencies : dependencies,
+  include_directories : include_dirs,
+  link_args : link_args,
   c_args : c_args,
   objc_args : c_args,
   install : true,

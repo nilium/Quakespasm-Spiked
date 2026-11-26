@@ -49,9 +49,15 @@ if meson.get_compiler('c').get_id() == 'msvc'
   ]
 endif
 
+dependencies = []
+if host_machine.system() in ['linux', 'freebsd', 'openbsd', 'netbsd', 'dragonfly']
+  dependencies = meson.get_compiler('c').find_library('m', required : true)
+endif
+
 libxmp = library(
   'xmp',
   xmp_sources,
+  dependencies : dependencies,
   c_args : c_args,
   c_static_args : ['-DLIBXMP_STATIC'],
   include_directories : include_dirs,
