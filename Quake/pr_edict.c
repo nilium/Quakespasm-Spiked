@@ -21,8 +21,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // sv_edict.c -- entity dictionary
 
+#include "q_stdinc.h"
 #include "quakedef.h"
 #include "strl_fn.h"
+#include "q_ctype.h"
 
 #include <lua.h>
 #include <luacode.h>
@@ -1282,45 +1284,52 @@ static lua_CompileOptions lua_compile_options = {
 	.coverageLevel = 0,
 };
 
-qboolean PR_LoadLuaProgs (const char *filename, qboolean fatal)
+// Loads a Lua source file, either script (in which case it compiles it) or bytecode.
+// The returned pointer must be freed by the caller if not NULL.
+// NULL is returned only on failure (file doesn't exist, invalid path, etc.).
+static byte *PR_LoadLuaCode (const char *filename, qboolean fatal, size_t *compiled_size)
 {
 	char *      temp;
 	char *      lua_source;
 	int         name_len;
 	int         source_len;
 	size_t      lua_compiled_size;
-	const char *lua_err;
 	char        lua_filename[MAX_QPATH];
-	lua_State * L = qcvm->luauvm;
 
-	qcvm->luauvm = NULL;
-	if (L)
-		lua_close (L);
+	if (!compiled_size)
+	{
+		// Cannot reasonably use compiled code without knowing the size, so fatal error.
+		Host_Error ("compiled_size == NULL: cannot use compiled script for %s", filename);
+		return NULL;
+	}
 
 	COM_StripExtension (filename, lua_filename, MAX_QPATH);
 	name_len = Q_strlen (lua_filename);
 	if (MAX_QPATH - name_len < 6)
 	{
-		// This is more of a "this cannot possibly work" error
-		Host_Error ("cannot load %s Lua variants: paths exceed MAX_QPATH (%d)", filename, (int)MAX_QPATH);
-		return false;
+		// This is more of a "this cannot possibly work" error and is necessarily fatal.
+		Host_Error ("cannot load %s Lua variants: paths exceed MAX_QPATH (%d)", filename, (int)MAX_QPATH); // noreturn
+		return NULL;
 	}
 
 	q_strlcat (lua_filename, ".lua", MAX_QPATH);
 	lua_source = (char *) COM_LoadMallocFileSized (lua_filename, &source_len, NULL);
 	if (lua_source) // Compile source to bytecode if found
 	{
-		temp = luau_compile ((const char *)lua_source, Q_strlen((const char *)lua_source), &lua_compile_options, &lua_compiled_size);
-		free(lua_source);
+		temp = luau_compile ((const char *)lua_source, Q_strlen ((const char *)lua_source), &lua_compile_options, &lua_compiled_size);
+		free (lua_source);
 		lua_source = temp;
 		temp = NULL;
 
 		if (!lua_source && fatal)
-			Host_Error ("Failed to compile Lua script %s for %s", lua_filename, filename);
+		{
+			Host_Error ("Failed to compile Lua script %s for %s", lua_filename, filename); // noreturn
+			return NULL;
+		}
 		else if (!lua_source)
 		{
 			Con_Printf ("Failed to compile Lua script %s for %s", lua_filename, filename);
-			return true; // non-fatal, just don't load anything.
+			return NULL; // non-fatal, just don't load anything.
 		}
 	}
 	else // Try to load bytecode
@@ -1332,40 +1341,225 @@ qboolean PR_LoadLuaProgs (const char *filename, qboolean fatal)
 	}
 
 	if (!lua_source && fatal)
-		Host_Error ("Lua script for %s not found", filename);
+	{
+		Host_Error ("Lua script for %s not found", filename); // noreturn
+		return NULL;
+	}
 	else if (!lua_source)
 	{
 		Con_Printf ("Lua script for %s not found\n", filename);
-		return true; // non-fatal, just don't load anything.
+		return NULL; // non-fatal, just don't load anything.
 	}
+
+	*compiled_size = lua_compiled_size;
+
+	return (byte *)lua_source;
+}
+
+qboolean Lua_CheckModulePath (const char *path, size_t len)
+{
+	if (!path || len == 0 || !path[0] || path[0] == '/' || path[0] == '.')
+		return false;
+	for (; len && path[0]; ++path, --len)
+	{
+		if (path[0] == '\\' || path[0] == '*' || path[0] == '?')
+			return false; // Don't accept '\' or wildcard-y chars
+		if (len > 2 && path[0] == '/' && (path[1] == '/' || path[1] == '.'))
+			return false; // Don't accept / or . at the start of any segment.
+	}
+	return true;
+}
+
+void Lua_SetRequireCache(lua_State *L, const char *name)
+{
+	int i;
+	char cache_path[MAX_QPATH];
+
+	// Strip extension (for bytecode vs source) and lowercase to normalize.
+	q_strlcat (cache_path, name, MAX_QPATH);
+	COM_StripExtension (cache_path, cache_path, MAX_QPATH);
+	for (i = 0; i < MAX_QPATH && cache_path[i] != '\0'; ++i)
+		cache_path[i] = (char)q_tolower (cache_path[i]);
+
+	if (lua_istable (L, -1))
+		lua_setreadonly (L, -1, true);
+	else if (!lua_isfunction (L, -1))
+	{
+		lua_pop (L, 1);
+		lua_pushboolean (L, true);
+	}
+	lua_getglobal (L, "require");
+	lua_getupvalue (L, -1, 1);
+	lua_insert (L, -3);
+	lua_pop (L, 1);
+	lua_rawsetfield (L, -2, name);
+	lua_pop (L, 1);
+}
+
+static int Lua_RequireScript (lua_State *L)
+{
+	const char *required_name;
+	size_t required_name_len;
+	char required_path[MAX_QPATH];
+	byte *lua_code;
+	size_t lua_code_size;
+
+	if (!lua_isstring (L, 1))
+		luaL_typeerror (L, 1, "string");
+	required_name = lua_tolstring (L, 1, &required_name_len);
+	if (required_name_len >= MAX_QPATH)
+		luaL_argerror (L, 1, "required path is too long");
+	if (!Lua_CheckModulePath (required_name, required_name_len))
+		luaL_argerror (L, 1, "require only accepts simple paths");
+	
+	COM_StripExtension (required_name, required_path, MAX_QPATH);
+	Con_Printf ("Attempting to load module for %s\n", required_name);
+
+	lua_rawgetfield (L, lua_upvalueindex (1), required_path);
+	if (!lua_isnoneornil (L, -1))
+	{
+		Con_Printf ("Module %s found in cache, not reloading\n", required_name);
+		if (lua_istable (L, -1) || lua_isfunction (L, -1))
+			return 1; // Being lazy, but only return a table/fn if it's returned by the module.
+		return 0;
+	}
+	lua_pop (L, 1);
+
+	if (lua_getreadonly (L, lua_upvalueindex (1)))
+	{
+		lua_pushstring (L, "require not permitted after initial load");
+		lua_error (L);
+		return 0;
+	}
+	
+	Con_Printf ("Module %s not found in cache\n", required_name);
+	lua_code = PR_LoadLuaCode (required_name, false, &lua_code_size);
+	if (!lua_code)
+	{
+		lua_pushfstring (L, "require(%s): module not found", required_path);
+		lua_error (L);
+		return 0;
+	}
+
+	luau_load (L, required_path, (const char *)lua_code, lua_code_size, 0);
+	free (lua_code);
+	lua_code = NULL;
+
+	// Store loaded function in require table.
+	Con_Printf ("Running module %s\n", required_name);
+	lua_call (L, 0, 1); // Let it go through lua_error.
+
+	lua_pushvalue(L, -1);
+	Lua_SetRequireCache(L, required_path);
+
+	Con_Printf ("Ran module %s\n", required_name);
+	
+	return 1;
+}
+
+static int Lua_Print (lua_State *L)
+{
+	const char *str;
+	size_t len;
+	lua_concat (L, lua_gettop (L));
+	str = lua_tolstring (L, -1, &len);
+	if (!str)
+		return 0;
+	Con_SafePrintf ((len > 0 && str[len-1] == '\n') ? "%s" : "%s\n", str);
+	return 0;
+}
+
+static void Lua_CreateRequire(lua_State *L)
+{
+	int top = lua_gettop(L);
+	lua_newtable (L);
+	lua_pushcclosure (L, Lua_RequireScript, "require", 1);
+	lua_setglobal (L, "require");
+	lua_settop(L, top);
+}
+
+void Lua_LockRequire(lua_State *L)
+{
+	int top = lua_gettop (L);
+
+	lua_getglobal (L, "require");
+	lua_getupvalue (L, -1, 1);
+	lua_setreadonly (L, -1, true);
+
+	lua_settop (L, top);
+}
+
+qboolean PR_LoadLuaProgs (const char *filename, qboolean fatal)
+{
+	byte *      lua_code;
+	size_t      lua_code_size;
+	const char *lua_err;
+	char        source_name[MAX_QPATH];
+	int         call_status;
+	lua_State * L = qcvm->luauvm;
+
+	qcvm->luauvm = NULL;
+	if (L)
+		lua_close (L);
+
+	// TODO(ncower): compute CRC of loaded scripts? no intent to use with multiplayer, but eh.
+	lua_code = PR_LoadLuaCode (filename, fatal, &lua_code_size);
+	if (!lua_code)
+		return false;
 
 	L = luaL_newstate ();
 	luaL_openlibs (L);
-	luaL_sandbox (L);
+
+	// require(name)
+	// Add a custom require to load from the quake FS.
+	Lua_CreateRequire (L);
+
+	// print(...)
+	lua_pushcclosure (L, Lua_Print, "print", 0);
+	lua_setglobal (L, "print");
+
+	// // Replace _G so scripts can define their own globals while keeping the root global table
+	// // read-only.
+	// lua_newtable (L); // _G wrapper
+	// lua_newtable (L); // _G metatable
+	// lua_pushvalue (L, LUA_GLOBALSINDEX); // Get the root global table.
+	// lua_rawsetfield (L, -2, "__index"); // Set metatable __index to root global table.
+	// lua_setreadonly(L, -1, true); // Set _G metatable to readonly.
+	// lua_setmetatable(L, -2); // Set the _G wrapper's metatable.
+	// lua_setglobal (L, "_G"); // Set _G to the wrapper metatable.
 	
-	// TODO(ncower): load lua/luac file (source > bytecode priority for mods/iteration) into qcvm->luauvm.
-	// TODO(ncower): compute CRC of loaded scripts? no intent to use with multiplayer, but eh.
-	luau_load (L, filename, lua_source, lua_compiled_size, 0);
+	luau_load (L, filename, (const char *)lua_code, lua_code_size, 0);
+	free (lua_code);
+	lua_code = NULL;
 
-	free (lua_source);
-	lua_source = NULL;
+	// Treat root program as loaded. NB: originally this stored the loaded function, but that
+	// wasn't great. This code still comes later to make sure the load happens and then the code
+	// is immediately freed afterward.
+	COM_StripExtension (filename, source_name, MAX_QPATH);
+	lua_pushboolean (L, true);
+	Lua_SetRequireCache (L, source_name);
 
-	lua_pcall (L, 0, 0, 0);
-	if (lua_status (L) != LUA_OK)
+	call_status = lua_pcall (L, 0, 0, 0);
+	if (call_status != LUA_OK)
 	{
-		
 		lua_err = lua_tolstring (L, -1, NULL);
 		if (!lua_err)
 			lua_err = "unknown error";
-		Con_Printf ("failed loading Lua script %s for %s: %s\n", lua_filename, filename, lua_err);
+		Con_Printf ("failed loading Lua script for %s: %s\n", filename, lua_err);
 		lua_close (L);
 		if (fatal)
-			Host_Error ("fatal error loading Lua script %s for %s", lua_filename, filename);
+			Host_Error ("fatal error loading Lua script for %s", filename);
 		return false;
 	}
 
+	// Lock require to prevent further script loading but keep the loaded caches for reuse.
+	Lua_LockRequire (L);
+
+	// With the main script loaded, make globals readonly.
+	luaL_sandbox (L);
+
 	qcvm->luauvm = L;
-	Con_Printf ("Loaded %s Lua script for %s\n", lua_filename, filename);
+	Con_Printf ("Loaded Lua script for %s\n", filename);
 
 	return true;
 }
@@ -1382,7 +1576,7 @@ qboolean PR_LoadProgs (const char *filename, qboolean fatal, unsigned int needcr
 	PR_ClearProgs(qcvm);	//just in case.
 
 	if (!PR_LoadLuaProgs (filename, fatal))
-		Con_Printf("Warning: failed to load Lua for %s; this will become an error later\n", filename);
+		Con_Printf ("Warning: failed to load Lua for %s; this will become an error later\n", filename);
 
 	qcvm->progs = (dprograms_t *)COM_LoadMallocFile(filename, NULL);
 	if (!qcvm->progs)
