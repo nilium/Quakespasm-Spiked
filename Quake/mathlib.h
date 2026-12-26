@@ -74,6 +74,9 @@ static inline int IS_NAN (float x) {
 	}\
 }
 
+typedef float rotation_t[3][3];
+typedef float transform_t[3][4];
+
 void TurnVector (vec3_t out, const vec3_t forward, const vec3_t side, float angle); //johnfitz
 void VectorAngles (const vec3_t forward, float *up, vec3_t angles); //johnfitz, spike(up is optional)
 
@@ -90,8 +93,8 @@ void VectorInverse (vec3_t v);
 void VectorScale (const vec3_t in, vec_t scale, vec3_t out);
 int Q_log2(int val);
 
-void R_ConcatRotations (float in1[3][3], float in2[3][3], float out[3][3]);
-void R_ConcatTransforms (float in1[3][4], float in2[3][4], float out[3][4]);
+void R_ConcatRotations (const float in1[3][3], const float in2[3][3], float out[3][3]);
+void R_ConcatTransforms (const float in1[3][4], const float in2[3][4], float out[3][4]);
 void RotatePointAroundVector( vec3_t dst, const vec3_t dir, const vec3_t point, float degrees );
 
 void Matrix4_Transform4(const mat4_t matrix, const vec4_t vector, vec4_t product);

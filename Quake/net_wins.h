@@ -25,7 +25,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 int  WINS_CloseSocket (sys_socket_t socketid);
 int  WINS_Connect (sys_socket_t socketid, struct qsockaddr *addr);
 int  WINS_Read (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
-int  WINS_Write (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
+int  WINS_Write (sys_socket_t socketid, const byte *buf, int len, struct qsockaddr *addr);
 const char *WINS_AddrToString (struct qsockaddr *addr, qboolean masked);
 int  WINS_GetSocketAddr (sys_socket_t socketid, struct qsockaddr *addr);
 int  WINS_AddrCompare (struct qsockaddr *addr1, struct qsockaddr *addr2);

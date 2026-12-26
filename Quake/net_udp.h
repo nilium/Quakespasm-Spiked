@@ -30,7 +30,7 @@ int  UDP_CloseSocket (sys_socket_t socketid);
 int  UDP_Connect (sys_socket_t socketid, struct qsockaddr *addr);
 sys_socket_t  UDP4_CheckNewConnections (void);
 int  UDP_Read (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
-int  UDP_Write (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
+int  UDP_Write (sys_socket_t socketid, const byte *buf, int len, struct qsockaddr *addr);
 int  UDP4_Broadcast (sys_socket_t socketid, byte *buf, int len);
 const char *UDP_AddrToString (struct qsockaddr *addr, qboolean masked);
 int  UDP4_StringToAddr (const char *string, struct qsockaddr *addr);
@@ -51,7 +51,7 @@ int  UDP_CloseSocket (sys_socket_t socketid);
 int  UDP_Connect (sys_socket_t socketid, struct qsockaddr *addr);
 sys_socket_t  UDP6_CheckNewConnections (void);
 int  UDP_Read (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
-int  UDP_Write (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
+int  UDP_Write (sys_socket_t socketid, const byte *buf, int len, struct qsockaddr *addr);
 int  UDP6_Broadcast (sys_socket_t socketid, byte *buf, int len);
 const char *UDP_AddrToString (struct qsockaddr *addr, qboolean masked);
 int  UDP6_StringToAddr (const char *string, struct qsockaddr *addr);
@@ -64,4 +64,3 @@ int  UDP_SetSocketPort (struct qsockaddr *addr, int port);
 int  UDP6_GetAddresses (qhostaddr_t *addresses, int maxaddresses);
 
 #endif	/* __net_udp_h */
-

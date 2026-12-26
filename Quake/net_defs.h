@@ -189,7 +189,7 @@ typedef struct
 	int		(*Connect) (sys_socket_t socketid, struct qsockaddr *addr);
 	sys_socket_t	(*CheckNewConnections) (void);
 	int		(*Read) (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
-	int		(*Write) (sys_socket_t socketid, byte *buf, int len, struct qsockaddr *addr);
+	int		(*Write) (sys_socket_t socketid, const byte *buf, int len, struct qsockaddr *addr);
 	int		(*Broadcast) (sys_socket_t socketid, byte *buf, int len);
 	const char *	(*AddrToString) (struct qsockaddr *addr, qboolean masked);
 	int		(*StringToAddr) (const char *string, struct qsockaddr *addr);

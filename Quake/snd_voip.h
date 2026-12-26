@@ -24,18 +24,21 @@ void SV_VoiceInit(void);									//call from SV_Init, registers server cvars+com
 void SV_VoiceInitClient(struct client_s *client);					//call from start of SV_SendServerinfo, disables voice chat until the client is ready to re-enable it
 void SV_VoiceSendPacket(struct client_s *client, sizebuf_t *buf);	//call from near end of SV_SendClientDatagram, to forward voice data to other clients
 void SV_VoiceReadPacket(struct client_s *client);					//call from SV_ReadClientMessage+clcfte_voicechat. processes voip data from clients and figures out which clients to forward to
+
+typedef enum
+{
+	/*should we add one to respond to the last speaker? or should that be an automagic +voip_reply instead?*/
+	VT_TEAM,
+	VT_ALL,
+	VT_NONMUTED,	/*cheap, but allows custom private channels with no external pesters*/
+	VT_PLAYERSLOT0
+	/*player0+...*/
+} voip_target_t;
+
 typedef struct
 {
 	unsigned int read;	/*place in ring*/
 	unsigned char mute[MAX_SCOREBOARD/8]; /*which other clients should be muted for this player, reducing bandwidth from annoying cunts*/
 	qboolean active;		/*client wants to hear other people*/
-	enum
-	{
-		/*should we add one to respond to the last speaker? or should that be an automagic +voip_reply instead?*/
-		VT_TEAM,
-		VT_ALL,
-		VT_NONMUTED,	/*cheap, but allows custom private channels with no external pesters*/
-		VT_PLAYERSLOT0
-		/*player0+...*/
-	} target;
+	voip_target_t target;
 } client_voip_t;	//embedded within struct client_s as a member named voip

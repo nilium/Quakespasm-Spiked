@@ -3,12 +3,21 @@
 #define ICE_PRIVATE_H
 
 
+#if defined(__cplusplus)
+#include <cstdbool>
+#include <cstdint>
+#include <cstdlib>
+#include <cstdarg>
+#include <cstring>
+typedef int32_t qboolean;
+#else
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 #define qboolean bool
+#endif
 typedef unsigned char qbyte;
 
 #ifdef _WIN32
@@ -39,7 +48,11 @@ typedef unsigned char qbyte;
 	#include <netinet/tcp.h>
 	#include <arpa/inet.h>
 	#include <netdb.h>
+	#if defined(__cplusplus)
+	#include <cerrno>
+	#else
 	#include <errno.h>
+	#endif
 	#include <sys/ioctl.h>
 	#define ioctlsocket ioctl
 	#define closesocket close
@@ -75,7 +88,11 @@ typedef unsigned char qbyte;
 #if (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 1))
 	#define FTE_DEPRECATED  __attribute__((__deprecated__))	//no idea about the actual gcc version
 	#if defined(_WIN32)
+		#if defined(__cplusplus)
+		#include <cstdio>
+		#else
 		#include <stdio.h>
+		#endif
 		#ifdef __MINGW_PRINTF_FORMAT
 			#define LIKEPRINTF(x) __attribute__((format(__MINGW_PRINTF_FORMAT,x,x+1)))
 		#else
@@ -181,6 +198,14 @@ typedef struct
 	};
 } netadr_t;	//fixme: just use sockaddr_storage instead.
 
+enum icecandtype_e : int
+{
+	ICE_HOST=0,
+	ICE_SRFLX=1,	//Server Reflexive (from stun, etc)
+	ICE_PRFLX=2,	//Peer Reflexive
+	ICE_RELAY=3,
+};
+
 struct icecandinfo_s
 {
 	char candidateid[64];
@@ -190,13 +215,7 @@ struct icecandinfo_s
 	int foundation;		//to figure out...
 	int component;		//1-based. allows rtp+rtcp in a single ICE... we only support one.
 	int priority;		//some random value...
-	enum
-	{
-		ICE_HOST=0,
-		ICE_SRFLX=1,	//Server Reflexive (from stun, etc)
-		ICE_PRFLX=2,	//Peer Reflexive
-		ICE_RELAY=3,
-	} type;				//says what sort of proxy is used.
+	enum icecandtype_e type;				//says what sort of proxy is used.
 	char reladdr[64];	//when proxied, this is our local info
 	int relport;
 	int generation;		//for ice restarts. starts at 0.
@@ -436,18 +455,19 @@ void SCTP_Destroy(struct sctp_s *sctp);
 
 //json.c
 #ifdef HAVE_JSON
+enum json_type_e : int
+{
+	json_type_string,
+	json_type_number,
+	json_type_object,
+	json_type_array,
+	json_type_true,
+	json_type_false,
+	json_type_null
+};
 typedef struct json_s
 {
-	enum
-	{
-		json_type_string,
-		json_type_number,
-		json_type_object,
-		json_type_array,
-		json_type_true,
-		json_type_false,
-		json_type_null
-	} type;
+	enum json_type_e type;
 	const char *bodystart;
 	const char *bodyend;
 

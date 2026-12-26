@@ -1,17 +1,18 @@
 project(
   'quakespasm-spiked',
-  'c',
+  'cpp',
   meson_version : '>= 1.3.0',
   version : '0.96.0',
   default_options : {
     'warning_level' : '3',
-    'c_std' : 'gnu2y',
+    'c_std' : 'gnu23',
+    'cpp_std' : 'gnu++23'
   },
 )
 
 cmake = import('cmake')
 
-compiler = meson.get_compiler('c')
+compiler = meson.get_compiler('cpp')
 machine = host_machine
 is_darwin = machine.system() == 'darwin'
 is_windows = machine.system() == 'windows'

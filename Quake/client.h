@@ -157,6 +157,23 @@ typedef struct
 
 extern client_static_t	cls;
 
+struct cl_static_entities_s
+{
+	entity_t		*ent;
+	unsigned int	num_clusters;
+	int				clusternums[MAX_ENT_LEAFS];
+	vec3_t			absmin, absmax;
+};
+
+enum printtype_e : int
+{
+	PRINT_NONE,
+	PRINT_PINGS,
+	// PRINT_STATUSINFO,
+	// PRINT_STATUSPLAYER,
+	// PRINT_STATUSIP,
+};
+
 //
 // the client_state_t structure is wiped completely at every
 // server signon
@@ -249,13 +266,7 @@ typedef struct
 	int			max_edicts;
 	int			num_entities;
 
-	struct cl_static_entities_s
-	{
-		entity_t		*ent;
-		unsigned int	num_clusters;
-		int				clusternums[MAX_ENT_LEAFS];
-		vec3_t			absmin, absmax;
-	} *static_entities; //spike -- was static
+	struct cl_static_entities_s *static_entities; //spike -- was static
 	int			max_static_entities;
 	int			num_statics;
 
@@ -290,14 +301,7 @@ typedef struct
 
 	char stuffcmdbuf[1024];	//comment-extensions are a thing with certain servers, make sure we can handle them properly without further hacks/breakages. there's also some server->client only console commands that we might as well try to handle a bit better, like reconnect
 	char printbuffer[1024];
-	enum
-	{
-		PRINT_NONE,
-		PRINT_PINGS,
-//		PRINT_STATUSINFO,
-//		PRINT_STATUSPLAYER,
-//		PRINT_STATUSIP,
-	} printtype;
+	enum printtype_e printtype;
 	int printplayer;
 	float expectingpingtimes;
 	float printversionresponse;

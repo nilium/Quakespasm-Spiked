@@ -37,13 +37,22 @@
 #endif
 
 #include <sys/types.h>
+#if defined(__cplusplus)
+#include <cstddef>
+#include <climits>
+#else
 #include <stddef.h>
 #include <limits.h>
+#endif
 #ifndef _WIN32 /* others we support without sys/param.h? */
 #include <sys/param.h>
 #endif
 
+#if defined(__cplusplus)
+#include <cstdio>
+#else
 #include <stdio.h>
+#endif
 
 /* NOTES on TYPE SIZES:
    Quake/Hexen II engine relied on 32 bit int type size
@@ -64,14 +73,23 @@
 /* MS Visual Studio provides stdint.h only starting with
  * version 2010.  Even in VS2010, there is no inttypes.h.. */
 #include "msinttypes/stdint.h"
+#elif defined(__cplusplus)
+#include <cstdint>
 #else
 #include <stdint.h>
 #endif
 
+#if defined(__cplusplus)
+#include <cstdlib>
+#include <cstdarg>
+#include <cstring>
+#include <cfloat>
+#else
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 #include <float.h>
+#endif
 
 /*==========================================================================*/
 
@@ -128,7 +146,7 @@ COMPILE_TIME_ASSERT(enum, sizeof(THE_DUMMY_ENUM) == sizeof(int));
 
 /*==========================================================================*/
 
-typedef unsigned char		byte;
+typedef uint8_t byte;
 
 #undef true
 #undef false

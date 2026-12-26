@@ -338,6 +338,21 @@ typedef struct mtriangle_s {
 	int					vertindex[3];
 } mtriangle_t;
 
+typedef enum : int
+{
+	PV_QUAKE1 = 1,	//trivertx_t
+	PV_QUAKE3 = 2,	//md3XyzNormal_t
+	PV_QUAKEFORGE,	//trivertx16_t
+	PV_IQM,			//iqmvert_t
+} poseverttype_t;
+
+typedef struct skintextures_s
+{
+	struct gltexture_s *base;
+	struct gltexture_s *luma;
+	struct gltexture_s *upper;
+	struct gltexture_s *lower;
+} skintextures_t;
 
 #define	MAX_SKINS	32
 typedef struct {
@@ -375,20 +390,8 @@ typedef struct {
 	int					numbones;			//spike -- for iqm
 	intptr_t			boneinfo;			//spike -- for iqm, boneinfo_t[numbones]
 	intptr_t			boneposedata;		//spike -- for iqm, bonepose_t[numboneposes*numbones]
-	enum
-	{
-		PV_QUAKE1 = 1,	//trivertx_t
-		PV_QUAKE3 = 2,	//md3XyzNormal_t
-		PV_QUAKEFORGE,	//trivertx16_t
-		PV_IQM,			//iqmvert_t
-	} poseverttype;	//spike
-	struct skintextures_s
-	{
-		struct gltexture_s *base;
-		struct gltexture_s *luma;
-		struct gltexture_s *upper;
-		struct gltexture_s *lower;
-	} textures[MAX_SKINS][4]; //spike
+	poseverttype_t poseverttype;	//spike
+	skintextures_t textures[MAX_SKINS][4]; //spike
 	intptr_t			texels[MAX_SKINS];	// only for player skins
 	maliasframedesc_t	frames[1];	// variable sized
 } aliashdr_t;
@@ -407,10 +410,12 @@ typedef struct
 	float weight[4];
 	byte idx[4];
 } iqmvert_t;
+
 typedef struct
 {
 	float mat[12];
 } bonepose_t; //pose data for a single bone.
+
 typedef struct
 {
 	int parent; //-1 for a root bone

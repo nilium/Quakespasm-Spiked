@@ -39,10 +39,85 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #endif	/* _MSC_VER */
 #endif	/* _WIN32 */
 
+/* enum helpers */
+#if (defined(__cplusplus))
+#include <type_traits>
+
+template <class E>
+E flag_union (E l, E r)
+{
+	static_assert (std::is_enum_v<E>);
+	using Int = std::underlying_type_t<E>;
+	return static_cast<E> (static_cast<Int> (l) | static_cast<Int> (r));
+}
+
+template <class E>
+E flag_intersect (E l, E r)
+{
+	static_assert (std::is_enum_v<E>);
+	using Int = std::underlying_type_t<E>;
+	return static_cast<E> (static_cast<Int> (l) & static_cast<Int> (r));
+}
+
+template <class E>
+E flag_add (E l, std::underlying_type_t<E> r)
+{
+	static_assert (std::is_enum_v<E>);
+	using Int = std::underlying_type_t<E>;
+	return static_cast<E> (static_cast<Int> (l) + r);
+}
+
+template <class E>
+E flag_sub (E l, std::underlying_type_t<E> r)
+{
+	static_assert (std::is_enum_v<E>);
+	using Int = std::underlying_type_t<E>;
+	return static_cast<E> (static_cast<Int> (l) - r);
+}
+
+template <class E>
+E flag_incr (E &l)
+{
+	auto pred = l;
+	l = flag_add(l, 1);
+	return pred;
+}
+
+template <class E>
+E flag_decr (E &l)
+{
+	auto pred = l;
+	return l = flag_sub(l, 1);
+	return pred;
+}
+
+#endif
+
 #undef	min
 #undef	max
 
-#if (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L))
+#if (defined(__cplusplus))
+#include <algorithm>
+#include <type_traits>
+
+#define	q_min(a, b)	\
+	std::min( \
+		static_cast< std::common_type_t<decltype(a), decltype(b)> >(a), \
+		static_cast< std::common_type_t<decltype(a), decltype(b)> >(b) \
+	)
+#define	q_max(a, b)	\
+	std::min( \
+		static_cast< std::common_type_t<decltype(a), decltype(b)> >(a), \
+		static_cast< std::common_type_t<decltype(a), decltype(b)> >(b) \
+	)
+#define	CLAMP(_minval, x, _maxval) \
+	std::clamp( \
+		x, \
+		static_cast< std::remove_reference_t<decltype(x)> >(_minval), \
+		static_cast< std::remove_reference_t<decltype(x)> >(_maxval)  \
+	)
+
+#elif (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L))
 #define GENERIC_TYPES(x, separator) \
 	x(int, i) separator \
 	x(unsigned int, u) separator \
@@ -284,7 +359,7 @@ void COM_CreatePath (char *path);
 char *va (const char *format, ...) FUNC_PRINTF(1,2);
 // does a varargs printf into a temp buffer
 
-unsigned COM_HashString (const char *str);
+uint32_t COM_HashString (const char *str);
 
 // localization support for 2021 rerelease version:
 void LOC_Init (void);

@@ -23,6 +23,12 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #ifndef __CVAR_H__
 #define __CVAR_H__
 
+#if defined(__cplusplus)
+#define CVAR_DEFAULT(value) = value
+#else
+#define CVAR_DEFAULT(value) /* empty */
+#endif
+
 /*
 cvar_t variables are used to hold scalar or string variables that can
 be changed or displayed at the console or prog code as well as accessed
@@ -83,12 +89,12 @@ typedef void (*cvarcallback_t) (struct cvar_s *);
 typedef struct cvar_s
 {
 	const char	*name;
-	const char	*string;
-	unsigned int	flags;
-	float		value;
-	const char	*default_string; //johnfitz -- remember defaults for reset function
-	cvarcallback_t	callback;
-	struct cvar_s	*next;
+	const char	*string         CVAR_DEFAULT(nullptr);
+	unsigned int	flags         CVAR_DEFAULT(0);
+	float		value               CVAR_DEFAULT(0.0);
+	const char	*default_string CVAR_DEFAULT(nullptr); //johnfitz -- remember defaults for reset function
+	cvarcallback_t	callback    CVAR_DEFAULT(nullptr);
+	struct cvar_s	*next         CVAR_DEFAULT(nullptr);
 } cvar_t;
 
 void	Cvar_RegisterVariable (cvar_t *variable);
@@ -145,6 +151,8 @@ void	Cvar_Init (void);
 const char	*Cvar_CompleteVariable (const char *partial);
 // attempts to match a partial variable name for command line completion
 // returns NULL if nothing fits
+
+#undef CVAR_DEFAULT
 
 #endif	/* __CVAR_H__ */
 

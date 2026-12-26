@@ -1,12 +1,12 @@
-add_languages('objc')
+add_languages('objcpp')
 
 sources += files(
-  'AppController.m',
-  'QuakeArgument.m',
-  'QuakeArguments.m',
-  'ScreenInfo.m',
-  'SDLApplication.m',
-  'SDLMain.m',
+  'AppController.mm',
+  'QuakeArgument.mm',
+  'QuakeArguments.mm',
+  'ScreenInfo.mm',
+  'SDLApplication.mm',
+  'SDLMain.mm',
 )
 
 dependencies += dependency('appleframeworks', modules : ['IOKit', 'OpenGL'])
