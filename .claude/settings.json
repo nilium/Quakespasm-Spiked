@@ -1,0 +1,1 @@
+{"permissions":{"deny":["Read","Edit","Write","NotebookEdit","Bash","Glob","Grep","WebFetch","WebSearch","Agent","LSP","Monitor","AskUserQuestion","EnterWorktree","SendFeedback","TodoWrite"]}}
