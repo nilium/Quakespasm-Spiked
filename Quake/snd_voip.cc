@@ -112,7 +112,7 @@ typedef struct
 	void (*Shutdown) (void *ctx);	/*destroy everything*/
 } snd_capture_driver_t;
 
-#if defined(USE_SDL2) && SDL_VERSION_ATLEAST(2,0,5)
+#if SDL_VERSION_ATLEAST(2,0,5)
 	#define USE_SDL_CAPTURE
 #elif defined(_WIN32)
 	#define USE_DSOUND_CAPTURE

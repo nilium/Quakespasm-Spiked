@@ -20,11 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #import "AppController.h"
 #import "ScreenInfo.h"
 #if defined(SDL_FRAMEWORK) || defined(NO_SDL_CONFIG)
-#if defined(USE_SDL2)
 #import <SDL.h>
-#else
-#import <SDL/SDL.h>
-#endif
 #else
 #import "SDL.h"
 #endif
@@ -53,13 +49,11 @@ NSString *FQPrefScreenModeKey = @"ScreenMode";
 
 - (id)init {
     int i;
-#ifndef USE_SDL2
     int j;
     int flags;
     int bpps[3] = {32, 24, 16};
     SDL_PixelFormat format;
     SDL_Rect **modes;
-#endif
     ScreenInfo *info;
 
     self = [super init];
@@ -72,7 +66,6 @@ NSString *FQPrefScreenModeKey = @"ScreenMode";
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) == -1)
         return self;
     
-#if defined(USE_SDL2)
     {
         const int sdlmodes = SDL_GetNumDisplayModes(0);
         for (i = 0; i < sdlmodes; i++)
@@ -86,24 +79,6 @@ NSString *FQPrefScreenModeKey = @"ScreenMode";
             }
         }
     }
-#else
-    flags = SDL_OPENGL | SDL_FULLSCREEN;
-    format.palette = NULL;
-    
-    for (i = 0; i < 3; i++) {
-        format.BitsPerPixel = bpps[i];
-        modes = SDL_ListModes(&format, flags);
-
-        if (modes == (SDL_Rect **)0 || modes == (SDL_Rect **)-1)
-            continue;
-
-        for (j = 0; modes[j]; j++) {
-            info = [[ScreenInfo alloc] initWithWidth:modes[j]->w height:modes[j]->h bpp:bpps[i]];
-            [screenModes addObject:info];
-            [info release];
-        }
-    }
-#endif
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     
